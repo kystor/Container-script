@@ -140,10 +140,7 @@ run_mode() {
     log "CF Server Monitor 探针由 /opt/cfmonitor/container-start 在本脚本之前启动。"
 
     # 保持容器主进程；HY2 节点和 CF Agent 各自作为后台守护进程运行。
-    if command -v sleep >/dev/null 2>&1; then
-        exec sleep infinity
-    fi
-
+    # 使用 sleep 3600 循环，兼容 Debian/Ubuntu/Alpine 的 BusyBox 环境。
     while true; do
         sleep 3600
     done
