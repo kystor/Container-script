@@ -21,7 +21,8 @@ HY2_DOWNLOAD="${APP_HOME}/hy2.sh"
 HY2_INSTALLED="/opt/hy2/scripts/hy2.sh"
 
 log() {
-    printf '[HY2-CF] %s\n' "$*"
+    # 日志写入 stderr，避免 get_hy2_manager 的命令替换把提示文字误当成文件路径。
+    printf '[HY2-CF] %s\n' "$*" >&2
 }
 
 die() {
