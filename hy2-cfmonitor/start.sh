@@ -23,7 +23,10 @@ download(){
   else die "缺少 curl/wget，无法获取管理脚本。"; fi
 }
 install_component(){
-  local url="$1" dest="$2" tmp="${dest}.tmp"
+  # 注意：依赖 dest 的 tmp 必须单独赋值，否则 set -u 下会触发 unbound variable。
+  local url="$1"
+  local dest="$2"
+  local tmp="${dest}.tmp"
   mkdir -p "$(dirname "$dest")"
   if download "$url" "$tmp" && bash -n "$tmp"; then
     chmod 700 "$tmp"; mv -f "$tmp" "$dest"; return 0
@@ -52,8 +55,18 @@ if [[ ! -x /opt/cfmonitor/container-start ]]; then
   export HY2_CFMONITOR_INSTALL_COMMAND="$CFMONITOR_INSTALL_COMMAND"
 fi
 
-# 保存当前脚本副本，供 container-start 后续调用；保留顶部自定义命令。
-if [[ -f "$0" && "$0" != "$ROOT/start.sh" ]]; then
+# 本地执行时复制用户当前脚本；通过 bash <(curl ...) 远程执行时，
+# $0 是 /dev/fd/*，不能直接 cp（管道内容已被读取），因此重新下载到持久路径。
+if [[ "$0" == /dev/fd/* || "$0" == /proc/self/fd/* ]]; then
+  tmp_start="$ROOT/start.sh.tmp"
+  if download "${BASE_URL}/start.sh" "$tmp_start" && bash -n "$tmp_start"; then
+    chmod 700 "$tmp_start"
+    mv -f "$tmp_start" "$ROOT/start.sh"
+  else
+    rm -f "$tmp_start"
+    die "远程启动器无法保存到 $ROOT/start.sh"
+  fi
+elif [[ -f "$0" && "$0" != "$ROOT/start.sh" ]]; then
   cp -f "$0" "$ROOT/start.sh"
   chmod 700 "$ROOT/start.sh"
 fi
