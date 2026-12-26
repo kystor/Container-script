@@ -1,8 +1,18 @@
 #!/usr/bin/env bash
-# HY2 + CF Monitor 总入口；具体功能拆分在 scripts/。
+# HY2 + CF Monitor 总入口。
+# 可在下方 heredoc 填入探针安装命令；留空则首次运行时在控制台粘贴。
 set -Eeuo pipefail
 ROOT="${HY2_CF_ROOT:-/opt/hy2-cfmonitor}"
 BASE_URL="https://raw.githubusercontent.com/kystor/Container-script/refs/heads/main/hy2-cfmonitor"
+
+# ===== CF Monitor 探针安装命令填写区 =====
+# 将完整命令原样粘贴到下面两行之间，不需要额外加引号。
+# 支持 sh -c '...' 和 bash <(curl -Ls https://...)。
+# 留空时，首次运行会在控制台提示输入。
+# 不要把包含真实节点凭据的版本提交到公开 GitHub。
+CFMONITOR_INSTALL_COMMAND="$(cat <<'CFMONITOR_COMMAND'
+CFMONITOR_COMMAND
+)"
 
 log(){ printf '[HY2-CF] %s\n' "$*" >&2; }
 die(){ printf '[HY2-CF][错误] %s\n' "$*" >&2; exit 1; }
@@ -25,9 +35,26 @@ install_component(){
 }
 mkdir -p "$ROOT/scripts" "$ROOT/config" "$ROOT/logs"
 chmod 700 "$ROOT" "$ROOT/config" 2>/dev/null || true
-# 无论从仓库目录还是 curl | bash 启动，都把启动器和模块安装到统一目录。
-install_component "${BASE_URL}/start.sh" "$ROOT/start.sh"
+
+# 只更新功能模块，不覆盖当前 start.sh，避免覆盖用户填写的命令。
 install_component "${BASE_URL}/scripts/controller.sh" "$ROOT/scripts/controller.sh"
 install_component "${BASE_URL}/scripts/install-cfmonitor.sh" "$ROOT/scripts/install-cfmonitor.sh"
 install_component "${BASE_URL}/scripts/install-hy2.sh" "$ROOT/scripts/install-hy2.sh"
+
+if [[ ! -x /opt/cfmonitor/container-start ]]; then
+  if [[ -z "$CFMONITOR_INSTALL_COMMAND" ]]; then
+    printf '\n========== CF Monitor 首次安装 ==========\n'
+    printf '请粘贴 CF Monitor 后台生成的完整安装命令，然后按回车：\n'
+    printf '支持完整 sh -c ... 或 bash <(curl ...) 命令。\n'
+    IFS= read -r -p '> ' CFMONITOR_INSTALL_COMMAND || true
+  fi
+  [[ -n "$CFMONITOR_INSTALL_COMMAND" ]] || die "没有输入探针安装命令，已停止。"
+  export HY2_CFMONITOR_INSTALL_COMMAND="$CFMONITOR_INSTALL_COMMAND"
+fi
+
+# 保存当前脚本副本，供 container-start 后续调用；保留顶部自定义命令。
+if [[ -f "$0" && "$0" != "$ROOT/start.sh" ]]; then
+  cp -f "$0" "$ROOT/start.sh"
+  chmod 700 "$ROOT/start.sh"
+fi
 exec bash "$ROOT/scripts/controller.sh" "$@"
