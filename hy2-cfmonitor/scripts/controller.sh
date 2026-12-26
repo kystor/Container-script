@@ -65,27 +65,23 @@ show_status(){
   ps -eo pid,args 2>/dev/null | grep -E '[h]ysteria|[c]fmonitor|[c]f-monitor' || true
 }
 case "$ACTION" in
-  start|run)
-    need_root; prepare_layout; ensure_probe; ensure_hy2; start_runtime ;;
+  start|run) need_root; prepare_layout; ensure_probe; ensure_hy2; start_runtime ;;
   __run) need_root; run_internal ;;
-  setup|menu)
-    need_root; prepare_layout; bash "$SCRIPTS/install-hy2.sh" menu ;;
+  setup|menu) need_root; prepare_layout; bash "$SCRIPTS/install-hy2.sh" menu ;;
   status) prepare_layout; show_status ;;
   update)
     need_root; prepare_layout
     bash "$SCRIPTS/install-hy2.sh" update
-    log "启动器模块在本次运行时已更新。"
+    log "HY2 上游管理脚本已更新。"
     ;;
-  restart)
-    die "请在容器平台执行 Restart。容器重启后重新运行 bash start.sh 即可恢复两个服务，避免重复启动探针进程。" ;;
+  restart) die "请在容器平台执行 Restart。重启后重新运行 bash start.sh 即可恢复服务。" ;;
   *)
     cat <<'EOF'
 用法：
-  bash start.sh           首次自动安装/配置，之后自动启动全部服务
+  bash start.sh           首次安装探针并进入 HY2 交互菜单，之后自动启动全部服务
   bash start.sh menu      打开原版 HY2 管理菜单
   bash start.sh status    查看探针、HY2 和启用节点状态
-  bash start.sh update    更新启动器模块及 HY2 上游管理脚本
-  bash start.sh restart   显示容器平台重启说明
+  bash start.sh update    更新功能模块及 HY2 上游管理脚本
 EOF
     ;;
 esac
