@@ -46,7 +46,7 @@ check_dependencies
 # 🟢 脚本说明与配置区
 # ==========================================
 # [更新记录]
-# Altare 适配版：主业务为 HY2 节点 + CF Monitor 探针；非交互启动不等待输入。
+# 通用容器启动版：主业务为 HY2 节点 + CF Monitor 探针，适用于 Altare 等任意容器平台；非交互启动不等待输入。
 
 # 🟢 【配置 1】：哪吒指令预设区
 PRESET_NEZHA_COMMAND=""
@@ -55,14 +55,14 @@ PRESET_NEZHA_COMMAND=""
 CUSTOM_VARIABLES='' 
 
 # 🟢 【核心】：脚本自身的远程下载地址
-SELF_URL="https://raw.githubusercontent.com/kystor/Container-script/refs/heads/main/altare/start.sh"
+SELF_URL="https://raw.githubusercontent.com/kystor/Container-script/refs/heads/main/boot/start.sh"
 LOCAL_SCRIPT="$HOME/start.sh"
 
 # ==========================================
 # 📦 基础环境与变量加载
 # ==========================================
 
-cd "$HOME" || exit
+cd "${HOME:-/root}" || cd /root || exit
 echo ">>> [初始化] 工作目录已锁定至: $HOME"
 
 # 加载外部或内部变量
@@ -186,13 +186,13 @@ start_hy2_cfmonitor() {
 
     if [ -s "$entry" ]; then
         echo ">>> [执行] 正在运行 HY2+CF 入口（脱离终端会话）..."
-        setsid /bin/bash "$entry" </dev/null >>/tmp/hy2-cfmonitor-boot.log 2>&1 &
+        (command -v setsid >/dev/null 2>&1 && setsid /bin/bash "$entry" || nohup /bin/bash "$entry") </dev/null >>/tmp/hy2-cfmonitor-boot.log 2>&1 &
     else
         echo ">>> [错误] HY2+CF 入口不存在，跳过节点与探针启动。"
     fi
 
     if [ -x /opt/cfmonitor/container-start ]; then
-        setsid /opt/cfmonitor/container-start </dev/null >>/tmp/cfmonitor-boot.log 2>&1 &
+        (command -v setsid >/dev/null 2>&1 && setsid /opt/cfmonitor/container-start || nohup /opt/cfmonitor/container-start) </dev/null >>/tmp/cfmonitor-boot.log 2>&1 &
     fi
 }
 
