@@ -46,7 +46,7 @@ check_dependencies
 # 🟢 脚本说明与配置区
 # ==========================================
 # [更新记录]
-# 2025-12-21: 移除 Argosbx 的交互询问，实现变量无感透传。
+# 2026-12-27: 主业务由 Argosbx 适配为 HY2 节点 + CF Monitor 探针；非交互启动不等待输入。
 
 # 🟢 【配置 1】：哪吒指令预设区
 PRESET_NEZHA_COMMAND=""
@@ -165,38 +165,38 @@ EOF
 }
 
 # ==========================================
-# 2. 🚀 主业务逻辑 (Argosbx)
+# 2. 🚀 主业务逻辑 (HY2 节点 + CF Monitor 探针)
 # ==========================================
-start_argosbx() {
+start_hy2_cfmonitor() {
     echo ""
     echo "===================================================="
-    echo ">>> [主程序] 准备启动 Argosbx 业务"
+    echo ">>> [主程序] 准备启动 HY2 节点 + CF Monitor 探针"
     echo "===================================================="
-    
-    # [修改说明]
-    # 这里移除了所有的 if/else 判断和 read 交互。
-    # 脚本不再试图“理解”你的变量，也不再拦截你。
-    # 无论你传了 vmpt, argo, uuid 还是什么，系统环境变量里只要有，
-    # 下面的 argosbx.sh 就能直接读到。
-    
-    echo ">>> [透传] 正在加载并运行 Argosbx，所有环境变量已自动继承..."
 
-    local script_name="argosbx.sh"
-    local script_url="https://raw.githubusercontent.com/yonggekkk/argosbx/main/argosbx.sh"
+    local root="/opt/hy2-cfmonitor"
+    local entry="$root/start.sh"
+    local entry_url="https://raw.githubusercontent.com/kystor/Container-script/refs/heads/main/hy2-cfmonitor/start.sh"
 
-    # 判断文件是否存在
-    if [ -f "$script_name" ]; then
-        :
-    else
-        echo ">>> [下载] 本地未找到脚本，正在下载 Argosbx..."
-        curl -L -o "$script_name" "$script_url"
-        chmod +x "$script_name"
+    # 已安装过：直接运行本地入口，controller 会恢复节点与探针（幂等）。
+    # 未安装：下载入口脚本；首次运行会提示粘贴探针安装命令。
+    if [ ! -s "$entry" ]; then
+        echo ">>> [下载] 本地未找到 HY2+CF 入口，正在下载..."
+        mkdir -p "$root"
+        curl -fsSL --retry 3 -o "$entry.tmp" "$entry_url" && mv -f "$entry.tmp" "$entry"
+        chmod 700 "$entry" 2>/dev/null || true
     fi
 
-    echo ">>> [执行] 正在运行 Argosbx (模式: rep)..."
-    
-    # 直接运行，argosbx.sh 会自己处理一切变量
-    bash "$script_name" rep
+    if [ -s "$entry" ]; then
+        echo ">>> [执行] 正在运行 HY2+CF 入口（脱离终端会话）..."
+        setsid /bin/bash "$entry" </dev/null >>/tmp/hy2-cfmonitor-boot.log 2>&1 &
+    else
+        echo ">>> [错误] HY2+CF 入口不存在，跳过节点与探针启动。"
+    fi
+
+    # 探针兜底：入口未拉起时直接运行 container-start
+    if [ -x /opt/cfmonitor/container-start ]; then
+        setsid /opt/cfmonitor/container-start </dev/null >>/tmp/cfmonitor-boot.log 2>&1 &
+    fi
 }
 
 # ==========================================
@@ -237,7 +237,7 @@ if [ -z "$NZ_CMD" ]; then
     echo "----------------------------------------------------"
 fi
 
-read -t $TIMEOUT -p "请输入哪吒指令 > " USER_INPUT
+if [ -t 0 ]; then read -t $TIMEOUT -p "请输入哪吒指令 > " USER_INPUT; else USER_INPUT=""; echo ">>> [配置] 非交互启动，跳过哪吒输入等待。"; fi
 echo ""
 
 if [ -n "$USER_INPUT" ]; then
@@ -261,7 +261,7 @@ fi
 
 # 4. 启动服务
 start_nezha "$NEZHA_CMD_SOURCE"
-start_argosbx
+start_hy2_cfmonitor
 
 # 5. 保活逻辑
 echo ""
