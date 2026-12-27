@@ -40,6 +40,15 @@ check_dependencies() {
     fi
 }
 
+# 保活模式：平台无开机自启时，用计划任务每小时调用 --ensure，
+# 仅当节点或探针进程缺失时才执行完整启动，已在运行则直接退出。
+if [ "${1:-}" = "--ensure" ]; then
+    if pgrep -f "hysteria server" >/dev/null 2>&1 && pgrep -f "cfmonitor" >/dev/null 2>&1; then
+        exit 0
+    fi
+    echo ">>> [保活] 检测到节点或探针未运行，执行完整启动..."
+fi
+
 check_dependencies
 
 # ==========================================
